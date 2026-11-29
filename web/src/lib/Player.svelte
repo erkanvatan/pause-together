@@ -90,6 +90,10 @@
 	const prefs = loadPlayerPrefs(() => localStorage);
 	let volume = $state(prefs.volume);
 	let muted = $state(prefs.muted);
+	// The browser refused play() with sound, after "Tap to join" (iPhone Safari, after a long pause), so
+	// the video plays muted until a tap. Not muted: that's the setting this device keeps.
+	let silenced = $state(false);
+	const quiet = $derived(muted || silenced); // what the video plays at
 	let subtitleSize = $state(prefs.subtitleSize);
 	// iPhones ignore volume set from script: the hardware buttons own it. No slider there.
 	const volumeWorks = (() => {
@@ -101,7 +105,7 @@
 	let joined = $state(false); // pressed "Tap to join"
 	// A finger taps, a mouse clicks: the join button names the one this device uses.
 	const coarse = matchMedia('(pointer: coarse)').matches;
-	let blocked = $state(false); // the browser refused play(): needs a fresh tap
+	let blocked = $state(false); // the browser refused play(), even muted: needs a fresh tap
 	let hidden = $state(document.hidden);
 	let decodeFailed = $state(false); // the video's error event says this device can't decode it
 	let retrying = false; // after a network error, until the video loads again
@@ -234,7 +238,6 @@
 	// What a screen reader hears: the room's state changes that show only over the video.
 	// Who's behind is the server's word: stale while it's offline.
 	const behind = $derived(offline ? [] : (playState?.behind ?? []));
-	const announce = $derived(offline ? strings.hostOffline : (waits?.headline ?? note?.text ?? ''));
 
 	// What holds the video's middle, one thing at a time, the first that applies. "Waiting for …" is the
 	// room's, not this screen's: it can sit under any of them. 'transport' is back, play or pause, forward.
@@ -249,8 +252,18 @@
 		if (needsTap) return 'tap';
 		// While the next episode is still looked up (undefined), neither card: a film's would flash.
 		if (atEnd) return next ? 'next' : next === null ? 'end' : '';
+		// Only while the room runs: unmuting a paused video unlocks nothing, so the next play() would be
+		// refused sound again. Paused, this screen's own play button brings the sound back; waiting for
+		// someone, the card waits too.
+		if (silenced && playState && running(playState)) return 'sound';
 		return playState?.waiting.length ? '' : 'transport';
 	});
+	// The sound cutting out is heard by nobody: say it.
+	const announce = $derived(
+		offline
+			? strings.hostOffline
+			: (waits?.headline ?? note?.text ?? (middle === 'sound' ? strings.playingMuted : ''))
+	);
 	// Where the subtitles, what holds the middle and the bar's dark fade sit: layout.ts.
 	const layout = $derived(
 		barLayout({
@@ -401,11 +414,35 @@
 		if (step.play && video.paused && !video.ended) play();
 	}
 
+	// A refused play() mutes the video, and the tick tries again if the room still plays: browsers let a
+	// muted video play without a tap, so the room needn't wait for someone who is watching. Refused
+	// muted too, it needs a fresh tap.
 	function play() {
+		// As it was for this call: a tap's play() and the tick's right after both get refused, and the
+		// first refusal mutes the video before the second one arrives.
+		const wasMuted = video.muted;
 		video.play().catch((e: unknown) => {
 			// AbortError: a pause came first, which is fine.
-			if (e instanceof DOMException && e.name === 'NotAllowedError') blocked = true;
+			if (!(e instanceof DOMException && e.name === 'NotAllowedError')) return;
+			// Hidden, iOS refuses any play(), sound or not. Back in view, the tick tries again. Gone, the
+			// room page was left meanwhile.
+			if (hidden || !video) return;
+			if (wasMuted) {
+				blocked = true;
+				return;
+			}
+			silenced = true;
+			video.muted = true;
+			tick();
 		});
+	}
+
+	// setMuted is this device's mute, set in a tap: it ends a silenced video, and iOS lets sound start
+	// only inside the tap itself, so the video hears it now, not in an effect after.
+	function setMuted(m: boolean) {
+		silenced = false;
+		muted = m;
+		video.muted = m;
 	}
 
 	function report(now: number, playing: boolean, run: boolean) {
@@ -429,6 +466,7 @@
 	function join() {
 		joined = true;
 		blocked = false;
+		setMuted(muted);
 		play();
 		tick();
 	}
@@ -440,6 +478,8 @@
 			join();
 			if (playState?.playing) return;
 		}
+		// A tap that plays may play with sound: the tick in intent calls play() inside it.
+		if (silenced && !playState?.playing) setMuted(muted);
 		intent({ type: playState?.playing ? 'pause' : 'play' });
 	}
 
@@ -492,7 +532,7 @@
 		} else if (key === 'f') toggleFullscreen();
 		else if (key === 'c') subtitlesOpen = !subtitlesOpen;
 		else if (key === 'h' && !portrait.current) chatOpen = !chatOpen; // upright, the chat can't close
-		else if (key === 'm') muted = !muted;
+		else if (key === 'm') setMuted(!quiet);
 		else return;
 		e.preventDefault();
 	}
@@ -515,9 +555,12 @@
 		idle = true;
 	}
 
-	// A finger on the bare video toggles the controls, like a phone's own player; anything else shows them.
+	// A finger on the bare video toggles the controls, like a phone's own player; anything else shows them,
+	// but "Tap for sound": iPhone Safari drops the click of a tap that makes things appear, so showing the
+	// faded controls would cost its tap.
 	function pointerDown(e: PointerEvent) {
 		const t = e.target as Element;
+		if (t.closest('[data-sound]')) return;
 		const bare = box.contains(t) && !bar.contains(t) && !t.closest('button, a, input, select');
 		if (e.pointerType !== 'mouse' && faded) {
 			clearTimeout(wakingTimer);
@@ -820,7 +863,6 @@ can't scroll at all. -->
 			<video
 				bind:this={video}
 				bind:volume
-				bind:muted
 				playsinline
 				preload="metadata"
 				disablepictureinpicture
@@ -924,6 +966,20 @@ can't scroll at all. -->
 						<button onclick={join} class="btn btn-primary min-h-14 rounded-full px-7 text-lg">
 							<Icon name="play" class="size-6" />
 							{coarse ? strings.tapToJoin : strings.clickToJoin}
+						</button>
+					{:else if middle === 'sound'}
+						<!-- It doesn't fade: playing on without sound, the tap is easy to miss. The tick plays
+						a video caught paused inside the tap, where sound may start. -->
+						<button
+							onclick={() => {
+								setMuted(muted);
+								tick();
+							}}
+							data-sound
+							class="btn btn-primary min-h-14 rounded-full px-7 text-lg"
+						>
+							<Icon name="volume" class="size-6" />
+							{coarse ? strings.tapForSound : strings.clickForSound}
 						</button>
 					{:else if middle === 'connecting'}
 						<!-- Late, so a quick connect never flashes it. -->
@@ -1094,12 +1150,12 @@ can't scroll at all. -->
 								</span>
 							</div>
 							<button
-								onclick={() => (muted = !muted)}
-								aria-label={muted ? strings.unmute : strings.mute}
-								title={strings.withKey(muted ? strings.unmute : strings.mute, strings.keys.mute)}
+								onclick={() => setMuted(!quiet)}
+								aria-label={quiet ? strings.unmute : strings.mute}
+								title={strings.withKey(quiet ? strings.unmute : strings.mute, strings.keys.mute)}
 								class="icon-btn"
 							>
-								<Icon name={muted ? 'muted' : 'volume'} />
+								<Icon name={quiet ? 'muted' : 'volume'} />
 							</button>
 							{#if volumeWorks}
 								<input
@@ -1109,14 +1165,14 @@ can't scroll at all. -->
 									max="1"
 									step="0.05"
 									bind:this={volumeSlider}
-									value={muted ? 0 : volume}
+									value={quiet ? 0 : volume}
 									oninput={(e) => {
 										// Down to 0 is mute: the volume before it stays, for unmuting.
 										const v = Number(e.currentTarget.value);
 										if (v > 0) volume = v;
-										muted = v === 0;
+										setMuted(v === 0);
 									}}
-									aria-valuetext={strings.percent(muted ? 0 : volume)}
+									aria-valuetext={strings.percent(quiet ? 0 : volume)}
 									class="hidden h-11 w-20 accent-moonlight @xl/bar:block"
 								/>
 							{/if}

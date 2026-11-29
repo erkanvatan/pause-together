@@ -580,7 +580,13 @@ So each room's video is **prepared once**, then served as a plain file.
   Chromecast and Picture-in-Picture take the video out of the page, away from our subtitles, controls
   and sync. Not in v1.
 - Browsers block autoplay with sound, so entering a room shows a "Tap to join" button first ("Click to
-  join" where the pointer is a mouse).
+  join" where the pointer is a mouse). Later, a phone may refuse to play with sound when the room
+  plays (iPhone Safari after a long pause). The video then plays muted, with "Tap for sound" in the
+  middle while the room plays and waits for nobody, and counts as ready: its person is watching.
+  Unmuting a paused video unlocks nothing, so while paused the card gives way to the transport, and
+  this screen's own play tap brings the sound back. A refusal while the page is hidden doesn't mute:
+  hidden, iOS refuses any play. Only when even muted play is refused does it show "Tap to join" again
+  and count as away. That mute is not the device's saved one.
 - While the copy is prepared, the player shows "Preparing… 42%" with a progress bar, or its place in line.
 - Held upright out of fullscreen, the video comes first, right under the header, then the room's
   title with its actions, then the chat. Elsewhere the title sits above the video.
@@ -627,7 +633,7 @@ So each room's video is **prepared once**, then served as a plain file.
   presses the one under the finger (Chrome on Android picks the tap's target as it lifts, when they
   show again).
 - Over the video's middle: back 10 s, play or pause, forward 10 s. Hidden while "Tap to join", "Waiting
-  for …", the end of the video ("Next episode", "The end"), or "Host is offline" hold the middle. Before the room's first
+  for …", the end of the video ("Next episode", "The end"), "Tap for sound", or "Host is offline" hold the middle. Before the room's first
   word on the socket, the middle says "Getting the room ready…" (after a moment, so a quick connect
   never flashes it).
 - No playback speed control. `playbackRate` belongs to the drift fix.

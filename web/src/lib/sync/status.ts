@@ -6,7 +6,7 @@ import { STATUS_EVERY_MS } from './timing';
 // Facts is what the page knows about its player.
 export type Facts = {
 	joined: boolean; // pressed "Tap to join"
-	blocked: boolean; // the browser refused play(): it needs a fresh tap
+	blocked: boolean; // the browser refused play(), even muted: it needs a fresh tap
 	cantPlay: boolean; // this device can't decode the video
 	hidden: boolean; // tab hidden or app in the background
 	seeking: boolean;
@@ -15,7 +15,7 @@ export type Facts = {
 };
 
 // statusOf is what to report; null before "Tap to join", so a newcomer never blocks the room. A player
-// that needs a fresh tap counts as away: its person isn't watching.
+// that needs a fresh tap, even to play muted, counts as away: its person isn't watching.
 export function statusOf(f: Facts): Status | null {
 	if (f.cantPlay) return 'cantPlay';
 	if (!f.joined) return null;

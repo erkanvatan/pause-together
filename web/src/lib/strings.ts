@@ -230,6 +230,10 @@ export const strings = {
 	you: 'You', // in a list of who's watching, for yourself
 	tapToJoin: 'Tap to join',
 	clickToJoin: 'Click to join',
+	// The browser let the video play on only muted: one tap brings the sound back.
+	tapForSound: 'Tap for sound',
+	clickForSound: 'Click for sound',
+	playingMuted: 'Playing without sound. The browser wants a tap first.', // for screen readers
 	play: 'Play',
 	pause: 'Pause',
 	skipBack: (s: number) => `Back ${s} seconds`,
