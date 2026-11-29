@@ -541,7 +541,8 @@ So each room's video is **prepared once**, then served as a plain file.
   counts as disconnected. The client reconnects with backoff and gets the full state. A socket
   that hasn't opened after 10 s counts as disconnected too: one stuck opening (no open, no close, seen
   in Firefox) would otherwise leave the page waiting for the room forever.
-- Drift: ignore it under 200 ms. Up to 1 s, nudge `playbackRate` by 5–10%. Beyond that, seek.
+- Drift: ignore it under 200 ms. Up to 1 s, nudge `playbackRate` by 5–10%, and keep that rate until
+  the drift is under 200 ms: every change of rate makes iPhone Safari stall a moment. Beyond 1 s, seek.
 - Play, pause and seek apply locally at once, then snap to the server's state when it arrives. The seek
   bar sends a seek only when the user lets go.
 - Only our own controls send intents. `<video>` events (a `pause` from a locked phone, `waiting`) are

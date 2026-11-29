@@ -397,7 +397,7 @@
 			if (joined && !blocked && !cantPlay && src && !retrying && !video.seeking) {
 				// The prepared copy may end a little before the source's duration, which the room goes by.
 				const endMs = Number.isFinite(video.duration) ? video.duration * 1000 : Infinity;
-				apply(follow(s, server ?? 0, video.currentTime * 1000, endMs));
+				apply(follow(s, server ?? 0, video.currentTime * 1000, endMs, video.playbackRate));
 			}
 		}
 		report(now, playing, run);
