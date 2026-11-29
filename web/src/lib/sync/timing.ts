@@ -9,6 +9,9 @@ export const DRIFT_SEEK_MS = 1000;
 export const NUDGE_SMALL = 0.05;
 export const NUDGE_BIG = 0.1;
 export const NUDGE_BIG_FROM_MS = 500;
+// A nudge under way stops once the drift is under this, not DRIFT_IGNORE_MS: a gap, so a drift near
+// DRIFT_IGNORE_MS doesn't start and stop the nudge over and over.
+export const NUDGE_STOP_MS = 100;
 // The clock offset comes from the lowest-RTT ping of this many recent ones.
 export const CLOCK_SAMPLES = 10;
 

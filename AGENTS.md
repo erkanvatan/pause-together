@@ -542,7 +542,8 @@ So each room's video is **prepared once**, then served as a plain file.
   that hasn't opened after 10 s counts as disconnected too: one stuck opening (no open, no close, seen
   in Firefox) would otherwise leave the page waiting for the room forever.
 - Drift: ignore it under 200 ms. Up to 1 s, nudge `playbackRate` by 5–10%, and keep that rate until
-  the drift is under 200 ms: every change of rate makes iPhone Safari stall a moment. Beyond 1 s, seek.
+  the drift is under 100 ms: every change of rate makes iPhone Safari stall a moment, and stopping at
+  200 ms flipped the rate on and off while the drift sat there. Beyond 1 s, seek.
 - A seek counts as buffering only while the spot it lands on isn't loaded yet. iPhone Safari takes
   seconds to finish a seek into loaded video (it decodes from the keyframe before, often 10 s back) and
   plays on meanwhile; calling that buffering made the room wait for it.

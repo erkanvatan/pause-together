@@ -21,7 +21,10 @@ describe('correct', () => {
 		['sped up 10 %, now 300 ms behind → keeps 10 %, no switch to 5 %', 9700, 1.1, { rate: 1.1 }],
 		['sped up 5 %, now 700 ms behind → keeps 5 %', 9300, 1.05, { rate: 1.05 }],
 		['slowed down 10 %, now 300 ms ahead → keeps 10 %', 10_300, 0.9, { rate: 0.9 }],
-		['sped up, drift gone → back to normal speed', 9850, 1.1, { rate: 1 }],
+		['sped up, 150 ms behind → keeps going: a nudge stops under 100 ms', 9850, 1.05, { rate: 1.05 }],
+		['slowed down, 150 ms ahead → keeps going', 10_150, 0.95, { rate: 0.95 }],
+		['sped up, 50 ms behind → back to normal speed', 9950, 1.05, { rate: 1 }],
+		['sped up, but now 150 ms ahead → left alone: that nudge is over', 10_150, 1.05, { rate: 1 }],
 		['sped up, but now ahead → slowed down instead', 10_300, 1.1, { rate: 0.95 }],
 		['sped up, 1.5 s behind → seek at normal speed', 8500, 1.1, { rate: 1, seekTo: 10_000 }]
 	])('%s', (_, videoMs, rate, want) => {
