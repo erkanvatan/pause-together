@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reportDue, statusOf, type Facts } from './status';
+import { loadedAt, reportDue, statusOf, type Facts } from './status';
 
 // A joined, visible, loaded player in a playing room.
 const ok: Facts = {
@@ -8,6 +8,7 @@ const ok: Facts = {
 	cantPlay: false,
 	hidden: false,
 	seeking: false,
+	seekLoaded: false,
 	loaded: true,
 	shouldPlay: true
 };
@@ -23,10 +24,39 @@ describe('statusOf', () => {
 		['hidden wins over loading', { ...ok, hidden: true, loaded: false }, 'away'],
 		['seeking → buffering', { ...ok, seeking: true }, 'buffering'],
 		['seeking in a paused room → buffering', { ...ok, seeking: true, shouldPlay: false }, 'buffering'],
+		['seeking into loaded video → ready: nothing to load', { ...ok, seeking: true, seekLoaded: true }, 'ready'],
+		[
+			'seeking into loaded video, but not enough data → buffering',
+			{ ...ok, seeking: true, seekLoaded: true, loaded: false },
+			'buffering'
+		],
 		['should play, not enough data → buffering, also while the room waits for it', { ...ok, loaded: false }, 'buffering'],
 		['paused room, not loaded → ready: nothing to wait for yet', { ...ok, loaded: false, shouldPlay: false }, 'ready']
 	])('%s', (_, f, want) => {
 		expect(statusOf(f)).toBe(want);
+	});
+});
+
+describe('loadedAt', () => {
+	// Loaded from 0 to 100 s and from 500 to 600 s.
+	const ranges = [
+		[0, 100],
+		[500, 600]
+	];
+	const buffered = { length: ranges.length, start: (i: number) => ranges[i][0], end: (i: number) => ranges[i][1] };
+
+	it.each([
+		['inside the first range → loaded', 50, true],
+		['inside the second range → loaded', 550, true],
+		['between the ranges → not loaded', 300, false],
+		['under 2 s before a range ends → not loaded: it would stall at once', 99, false],
+		['past everything → not loaded', 700, false]
+	])('%s', (_, at, want) => {
+		expect(loadedAt(buffered, at)).toBe(want);
+	});
+
+	it('nothing loaded → not loaded', () => {
+		expect(loadedAt({ length: 0, start: () => 0, end: () => 0 }, 0)).toBe(false);
 	});
 });
 

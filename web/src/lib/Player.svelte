@@ -25,7 +25,7 @@
 	import { sameSubtitle, subtitleUrl } from '$lib/subtitles';
 	import { follow, type Step } from '$lib/sync/drift';
 	import { local, running, target, type Intent } from '$lib/sync/state';
-	import { reportDue, statusOf, type Report } from '$lib/sync/status';
+	import { loadedAt, reportDue, statusOf, type Report } from '$lib/sync/status';
 	import { FOLLOW_EVERY_MS, MEDIA_RETRY_MS } from '$lib/sync/timing';
 	import { formatTime } from '$lib/time';
 
@@ -453,6 +453,7 @@
 			cantPlay,
 			hidden,
 			seeking: video.seeking,
+			seekLoaded: loadedAt(video.buffered, video.currentTime),
 			loaded: !retrying && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA,
 			shouldPlay: playing
 		});

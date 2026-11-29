@@ -28,6 +28,8 @@ export const RECONNECT_MAX_MS = 10000;
 export const FOLLOW_EVERY_MS = 250;
 // While the room plays, the player reports its status and position at least this often.
 export const STATUS_EVERY_MS = 2000;
+// A seek counts as loading unless this much video past its spot is loaded already.
+export const SEEK_LOADED_AHEAD_MS = 2000;
 // How long a note of what someone did ("Alice paused") stays up.
 export const DID_NOTE_MS = 2000;
 // The host counts as offline once the socket has been down this long, so a blip that reconnects at

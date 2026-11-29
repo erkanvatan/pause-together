@@ -543,6 +543,9 @@ So each room's video is **prepared once**, then served as a plain file.
   in Firefox) would otherwise leave the page waiting for the room forever.
 - Drift: ignore it under 200 ms. Up to 1 s, nudge `playbackRate` by 5–10%, and keep that rate until
   the drift is under 200 ms: every change of rate makes iPhone Safari stall a moment. Beyond 1 s, seek.
+- A seek counts as buffering only while the spot it lands on isn't loaded yet. iPhone Safari takes
+  seconds to finish a seek into loaded video (it decodes from the keyframe before, often 10 s back) and
+  plays on meanwhile; calling that buffering made the room wait for it.
 - Play, pause and seek apply locally at once, then snap to the server's state when it arrives. The seek
   bar sends a seek only when the user lets go.
 - Only our own controls send intents. `<video>` events (a `pause` from a locked phone, `waiting`) are
