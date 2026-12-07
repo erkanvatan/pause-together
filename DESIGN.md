@@ -433,7 +433,8 @@ video comes first, right under the header, and the title sits between it and the
 - **Do** put text over video on translucent midnight and size it from the picture's width
   (`--picture`).
 - **Do** leave room for longer Turkish strings: wrap and `break-words` instead of fixed widths.
-- **Do** honor reduced motion: transitions turn off and animations collapse to near zero.
+- **Do** honor reduced motion: transitions turn off and animations collapse to near zero. Except
+  the player's controls: they keep their fade (`.player-fade`), as nothing moves in it.
 
 ### Don't:
 - **Don't** use Tailwind's built-in colors or sizes, or loose hex values in components.

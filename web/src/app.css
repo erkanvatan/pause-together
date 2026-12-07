@@ -295,8 +295,13 @@ palette is cleared, so a stray neutral-700 builds to nothing. */
 	::after {
 		animation-duration: 0.01ms !important;
 		animation-iteration-count: 1 !important;
-		/* None, not a near-zero duration: that would turn on a transition for every property, which a
-		background tab never finishes, so text sat in its starting color. */
+	}
+	/* None, not a near-zero duration: that would turn on a transition for every property, which a
+	background tab never finishes, so text sat in its starting color. The player's controls keep their
+	fade: nothing moves in it, and cut off at once they vanish out of the blue. */
+	:not(.player-fade),
+	::before,
+	::after {
 		transition: none !important;
 	}
 }

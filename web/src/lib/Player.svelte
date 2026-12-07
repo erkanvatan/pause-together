@@ -201,10 +201,11 @@
 	let waking = $state(false);
 	let wakingTimer: ReturnType<typeof setTimeout> | undefined;
 	// Hiding waits for the fade to end; showing doesn't, or Tab would find them still hidden and skip them.
+	// player-fade keeps the fade under reduced motion (app.css).
 	const fade = $derived(
 		faded
-			? 'invisible opacity-0 transition-[opacity,visibility] duration-300'
-			: `transition-opacity duration-300 ${waking ? 'pointer-events-none!' : ''}`
+			? 'player-fade invisible opacity-0 transition-[opacity,visibility] duration-300'
+			: `player-fade transition-opacity duration-300 ${waking ? 'pointer-events-none!' : ''}`
 	);
 
 	// A control a click focused stays focused as it fades: Space would press a button unseen, or do
