@@ -23,7 +23,7 @@
 	import { strings } from '$lib/strings';
 	import Subtitles from '$lib/Subtitles.svelte';
 	import { sameSubtitle, subtitleUrl } from '$lib/subtitles';
-	import { follow, type Step } from '$lib/sync/drift';
+	import { follow, landed, learnLead, type Landing, type Step } from '$lib/sync/drift';
 	import { local, running, target, type Intent } from '$lib/sync/state';
 	import { loadedAt, reportDue, statusOf, type Report } from '$lib/sync/status';
 	import { FOLLOW_EVERY_MS, MEDIA_RETRY_MS } from '$lib/sync/timing';
@@ -382,6 +382,9 @@
 		};
 	});
 
+	let landing: Landing | null = null; // the running room's seek on its way
+	let seekLead = 0; // how far past the room a seek aims: what this device's seeks cost it
+
 	// tick brings the video to where the room is, and reports this player's status when due.
 	function tick() {
 		if (!video) return;
@@ -397,7 +400,15 @@
 			if (joined && !blocked && !cantPlay && src && !retrying && !video.seeking) {
 				// The prepared copy may end a little before the source's duration, which the room goes by.
 				const endMs = Number.isFinite(video.duration) ? video.duration * 1000 : Infinity;
-				apply(follow(s, server ?? 0, video.currentTime * 1000, endMs, video.playbackRate));
+				const videoMs = video.currentTime * 1000;
+				if (!run || video.paused) landing = null;
+				// While a seek is on its way, the drift isn't real: correcting it would seek again.
+				const seek = landing && landed(landing, now, videoMs);
+				if (seek !== 'wait') {
+					if (seek === 'moved') seekLead = learnLead(seekLead, videoMs - shownMs);
+					landing = null;
+					apply(follow(s, server ?? 0, videoMs, endMs, video.playbackRate, seekLead));
+				}
 			}
 		}
 		report(now, playing, run);
@@ -408,7 +419,10 @@
 		// A hidden tab only pauses: the room waits for it soon, and a phone may refuse play() there.
 		// Seeking it along would tell the room it keeps up while nobody watches.
 		if (hidden) return;
-		if (step.seekTo !== undefined) video.currentTime = step.seekTo / 1000;
+		if (step.seekTo !== undefined) {
+			video.currentTime = step.seekTo / 1000;
+			landing = step.play ? { toMs: step.seekTo, sinceMs: performance.now() } : null;
+		}
 		if (video.playbackRate !== step.rate) video.playbackRate = step.rate;
 		// Not at the end: play() on an ended video starts over from 0:00.
 		if (step.play && video.paused && !video.ended) play();

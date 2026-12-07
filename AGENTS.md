@@ -544,6 +544,11 @@ So each room's video is **prepared once**, then served as a plain file.
 - Drift: ignore it under 200 ms. Up to 1 s, nudge `playbackRate` by 5–10%, and keep that rate until
   the drift is under 100 ms: every change of rate makes iPhone Safari stall a moment, and stopping at
   200 ms flipped the rate on and off while the drift sat there. Beyond 1 s, seek.
+- A seek of a playing room aims ahead, by what this device's seeks cost it: after each one, the drift
+  once the video moves again is added to the next one's lead (at most 3 s). Until it moves, nothing
+  else is corrected. An iPhone takes about 1 s to move after a seek, so a seek aimed at the room
+  landed 1 s behind and set off the next one, about once a second: a few pictures a second until a
+  pause.
 - A seek counts as buffering only while the spot it lands on isn't loaded yet. iPhone Safari takes
   seconds to finish a seek into loaded video (it decodes from the keyframe before, often 10 s back) and
   plays on meanwhile; calling that buffering made the room wait for it.

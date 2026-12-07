@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { correct, follow } from './drift';
+import { correct, follow, landed, learnLead } from './drift';
 import type { PlayState } from './state';
 
 describe('correct', () => {
@@ -30,6 +30,11 @@ describe('correct', () => {
 	])('%s', (_, videoMs, rate, want) => {
 		expect(correct(videoMs, 10_000, rate)).toEqual(want);
 	});
+
+	it('a lead moves only a seek', () => {
+		expect(correct(8500, 10_000, 1, 1000)).toEqual({ rate: 1, seekTo: 11_000 });
+		expect(correct(9700, 10_000, 1, 1000)).toEqual({ rate: 1.05 });
+	});
 });
 
 describe('follow', () => {
@@ -53,5 +58,36 @@ describe('follow', () => {
 		const atEnd = { ...paused, positionMs: 120_000 };
 		expect(follow(atEnd, 5000, 119_000, 119_000)).toEqual({ play: false, rate: 1 });
 		expect(follow(playing, 5000, 30_000, 50_000)).toEqual({ play: true, rate: 1, seekTo: 50_000 });
+	});
+
+	it('a lead moves a running room\'s seek, never past the file\'s end, and never a paused one', () => {
+		expect(follow(playing, 5000, 62_000, Infinity, 1, 1000)).toEqual({ play: true, rate: 1, seekTo: 65_000 });
+		expect(follow(playing, 5000, 62_000, 64_500, 1, 1000)).toEqual({ play: true, rate: 1, seekTo: 64_500 });
+		expect(follow(paused, 5000, 62_000, Infinity, 1, 1000)).toEqual({ play: false, rate: 1, seekTo: 60_000 });
+	});
+});
+
+describe('landed', () => {
+	const l = { toMs: 60_000, sinceMs: 1000 };
+	it.each([
+		['just seeked, not moved → wait', 1500, 60_000, 'wait'],
+		['crept 100 ms → still wait', 2000, 60_100, 'wait'],
+		['moved 250 ms → moved', 2000, 60_250, 'moved'],
+		['5 s, still not moved → wait', 6000, 60_000, 'wait'],
+		['over 5 s, not moved → lost', 6001, 60_000, 'lost']
+	])('%s', (_, now, videoMs, want) => {
+		expect(landed(l, now, videoMs)).toBe(want);
+	});
+});
+
+describe('learnLead', () => {
+	it.each([
+		['no lead, landed 1 s behind → 1 s', 0, -1000, 1000],
+		['1 s lead, still 200 ms behind → 1.2 s', 1000, -200, 1200],
+		['1 s lead, 300 ms ahead → 700 ms', 1000, 300, 700],
+		['never below 0', 100, 500, 0],
+		['never above 3 s', 2500, -2000, 3000]
+	])('%s', (_, lead, drift, want) => {
+		expect(learnLead(lead, drift)).toBe(want);
 	});
 });

@@ -12,6 +12,13 @@ export const NUDGE_BIG_FROM_MS = 500;
 // A nudge under way stops once the drift is under this, not DRIFT_IGNORE_MS: a gap, so a drift near
 // DRIFT_IGNORE_MS doesn't start and stop the nudge over and over.
 export const NUDGE_STOP_MS = 100;
+// A seek lands where the room will be once the video moves again, by what the device's last seeks
+// cost it (an iPhone: about 1 s). That lead is learned once the video has moved SEEK_MOVED_MS past
+// where it landed; until then, no other correction. A lead is never more than SEEK_LEAD_MAX_MS, and a
+// video that hasn't moved after SEEK_GIVE_UP_MS teaches nothing.
+export const SEEK_MOVED_MS = 250;
+export const SEEK_LEAD_MAX_MS = 3000;
+export const SEEK_GIVE_UP_MS = 5000;
 // The clock offset comes from the lowest-RTT ping of this many recent ones.
 export const CLOCK_SAMPLES = 10;
 
