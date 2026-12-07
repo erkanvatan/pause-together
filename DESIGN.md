@@ -269,7 +269,8 @@ labels.
 
 The system is flat. There are no shadows. Depth comes from tone: midnight is the floor, dusk is
 anything raised, and a thin line border separates neighbors. Over the video, layers are translucent
-midnight (55–90%), with a 6px backdrop blur on the round transport buttons only.
+midnight (55–90%), never blurred: under a backdrop blur, Firefox on Android drew a fullscreen
+picture a little larger each time the controls showed.
 
 ### Named Rules
 **The Two Floors Rule.** A surface is either the page (midnight) or raised (dusk). A third level gets
@@ -331,7 +332,7 @@ Archived rooms show their title in haze.
 ### Player (signature component)
 - **Video box:** black, softer corners (1rem) on wide screens, edge to edge on phones.
 - **Transport:** three round buttons over the middle of the video: back 10 s, play or pause, forward
-  10 s. The side ones are translucent midnight with a 6px blur; play/pause is the lamp. They shrink to
+  10 s. The side ones are translucent midnight (70%); play/pause is the lamp. They shrink to
   92% while pressed. They fade after 3 s of no input while playing.
 - **Control bar:** label size, moonlight, the same in and out of fullscreen. It lies over the foot of
   the video's box on a black fade (80% at the bottom, clear 3rem above the bar; none where it sits in the black

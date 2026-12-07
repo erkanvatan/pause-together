@@ -223,14 +223,15 @@ palette is cleared, so a stray neutral-700 builds to nothing. */
 		align-items: center;
 		justify-content: center;
 		border-radius: 9999px;
-		background-color: color-mix(in oklab, var(--color-midnight) 55%, transparent);
+		/* No backdrop blur: once the fade in ends, a blur reads the video under it, and Firefox on
+		Android then drew a fullscreen picture a little larger, so it zoomed in and out with the controls. */
+		background-color: color-mix(in oklab, var(--color-midnight) 70%, transparent);
 		color: var(--color-moonlight);
-		backdrop-filter: blur(6px);
 		transition-property: background-color, transform;
 		transition-duration: 150ms;
 	}
 	.transport:not(:disabled):hover {
-		background-color: color-mix(in oklab, var(--color-midnight) 80%, transparent);
+		background-color: color-mix(in oklab, var(--color-midnight) 85%, transparent);
 	}
 	.transport:not(:disabled):active {
 		transform: scale(0.92);
