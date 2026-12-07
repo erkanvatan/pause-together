@@ -275,7 +275,8 @@ func (s *Sync) SetOffset(ms, now int64) Effect {
 }
 
 // Status records what a socket reports, with its position. A skipped socket is no longer skipped once
-// it is ready within CaughtUpMs of the room, or can't play at all. Going from buffering to away, or
+// it is ready within CaughtUpMs of the room (or ahead by up to SeekLeadMaxMs more: a seek's lead), or
+// can't play at all. Going from buffering to away, or
 // back, doesn't restart the stall. Someone who left stops being waited for as gone once a socket that
 // stands in for them is ready, or their browser's new socket can't play.
 func (s *Sync) Status(id int64, st Status, posMs, now int64) Effect {
@@ -289,7 +290,7 @@ func (s *Sync) Status(id int64, st Status, posMs, now int64) Effect {
 	c.status, c.posMs, c.posAt = st, posMs, now
 	if st == Ready {
 		c.readyOnce = true
-		if lag := s.pos(now) - posMs; c.skipped && lag <= CaughtUpMs && lag >= -CaughtUpMs {
+		if lag := s.pos(now) - posMs; c.skipped && lag <= CaughtUpMs && lag >= -(CaughtUpMs+SeekLeadMaxMs) {
 			c.skipped = false
 		}
 	}

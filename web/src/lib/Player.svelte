@@ -23,7 +23,7 @@
 	import { strings } from '$lib/strings';
 	import Subtitles from '$lib/Subtitles.svelte';
 	import { sameSubtitle, subtitleUrl } from '$lib/subtitles';
-	import { follow, landed, learnLead, type Landing, type Step } from '$lib/sync/drift';
+	import { follow, landed, learnLead, origin, type Landing, type Step } from '$lib/sync/drift';
 	import { local, running, target, type Intent } from '$lib/sync/state';
 	import { loadedAt, reportDue, statusOf, type Report } from '$lib/sync/status';
 	import { FOLLOW_EVERY_MS, MEDIA_RETRY_MS } from '$lib/sync/timing';
@@ -111,6 +111,8 @@
 	let retrying = false; // after a network error, until the video loads again
 	let retryTimer: ReturnType<typeof setTimeout> | undefined;
 	let last: Report | null = null; // the last status sent on this connection
+	let landing: Landing | null = null; // the running room's seek on its way
+	let seekLead = 0; // how far past the room a seek aims: what this device's seeks cost it
 	let shownMs = $state(0); // the room's position, for the seek bar
 	let serverMs = $state<number | null>(null); // the server's clock at the last tick; null before a pong
 	let dragMs = $state<number | null>(null); // the seek bar's thumb while it's held
@@ -284,6 +286,9 @@
 		untrack(() => {
 			decodeFailed = false;
 			retrying = false;
+			// What a seek costs depends on the file (bitrate, keyframes): learn it again.
+			landing = null;
+			seekLead = 0;
 			clearTimeout(retryTimer);
 			if (s) video.src = s;
 			else if (video.hasAttribute('src')) {
@@ -301,9 +306,13 @@
 		if (canFade) untrack(wake);
 	});
 
-	// The server forgets a socket's status when it drops, so a new connection hears it again.
+	// The server forgets a socket's status when it drops, so a new connection hears it again. The lead
+	// was learned against the old connection's clock offset: learn it again.
 	$effect(() => {
-		if (online) last = null;
+		if (!online) return;
+		last = null;
+		landing = null;
+		seekLead = 0;
 	});
 
 	$effect(() => {
@@ -382,9 +391,6 @@
 		};
 	});
 
-	let landing: Landing | null = null; // the running room's seek on its way
-	let seekLead = 0; // how far past the room a seek aims: what this device's seeks cost it
-
 	// tick brings the video to where the room is, and reports this player's status when due.
 	function tick() {
 		if (!video) return;
@@ -402,10 +408,12 @@
 				const endMs = Number.isFinite(video.duration) ? video.duration * 1000 : Infinity;
 				const videoMs = video.currentTime * 1000;
 				if (!run || video.paused) landing = null;
+				// The first tick after the seek is done: where the video stands before it moves again.
+				if (landing) landing.fromMs ??= videoMs;
 				// While a seek is on its way, the drift isn't real: correcting it would seek again.
-				const seek = landing && landed(landing, now, videoMs);
+				const seek = landing && landed(landing, s, now, videoMs);
 				if (seek !== 'wait') {
-					if (seek === 'moved') seekLead = learnLead(seekLead, videoMs - shownMs);
+					if (seek === 'moved' && landing?.learn) seekLead = learnLead(seekLead, videoMs - shownMs);
 					landing = null;
 					apply(follow(s, server ?? 0, videoMs, endMs, video.playbackRate, seekLead));
 				}
@@ -421,7 +429,14 @@
 		if (hidden) return;
 		if (step.seekTo !== undefined) {
 			video.currentTime = step.seekTo / 1000;
-			landing = step.play ? { toMs: step.seekTo, sinceMs: performance.now() } : null;
+			landing =
+				step.play && playState
+					? {
+							sinceMs: performance.now(),
+							originMs: origin(playState),
+							learn: loadedAt(video.buffered, step.seekTo / 1000)
+						}
+					: null;
 		}
 		if (video.playbackRate !== step.rate) video.playbackRate = step.rate;
 		// Not at the end: play() on an ended video starts over from 0:00.

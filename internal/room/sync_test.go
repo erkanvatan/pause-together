@@ -410,6 +410,31 @@ func TestSync(t *testing.T) {
 		sc.check("waiting", sc.waiting(), []Who{alice})
 	})
 
+	// A seek aims up to SeekLeadMaxMs past the room, and the client reports that spot until it moves.
+	for _, c := range []struct {
+		name   string
+		ahead  int64
+		caught bool
+	}{
+		{"skipped Alice ready 3.5 s ahead after a seek's lead → caught up", 3500, true},
+		{"skipped Alice ready 4.5 s ahead → still skipped", 4500, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sc, a, _ := watching(t)
+			sc.at(10_000).status(a, Buffering)
+			sc.at(14_000).playAnyway()
+			sc.at(15_000).status(a, Ready, sc.pos()+c.ahead)
+			// Only a client no longer skipped blocks the room with a new stall.
+			sc.at(16_000).status(a, Buffering)
+			sc.at(20_000)
+			want := []Who{}
+			if c.caught {
+				want = []Who{alice}
+			}
+			sc.check("waiting", sc.waiting(), want)
+		})
+	}
+
 	t.Run("Alice buffers 2 s, then locks her phone 2 s → one stall of 4 s, room pauses", func(t *testing.T) {
 		sc, a, _ := watching(t)
 		sc.at(10_000).status(a, Buffering)

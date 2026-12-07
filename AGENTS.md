@@ -548,7 +548,17 @@ So each room's video is **prepared once**, then served as a plain file.
   once the video moves again is added to the next one's lead (at most 3 s). Until it moves, nothing
   else is corrected. An iPhone takes about 1 s to move after a seek, so a seek aimed at the room
   landed 1 s behind and set off the next one, about once a second: a few pictures a second until a
-  pause.
+  pause. Only a seek into loaded video teaches the lead: one into unloaded video also counts the
+  network's wait. A room that jumps meanwhile (more than 1 s) ends the wait at once, and teaches
+  nothing. The lead starts again from 0 on a new video and a new connection, and is dropped where it
+  would pass the file's end. A skipped device reports the spot its seek aimed at until it moves, so
+  the server counts one up to 3 s further ahead as caught up too.
+  - Known gap, for later if it still shows: an iPhone 18 Pro Max (iOS 27) stalls twice after a seek.
+    It plays about 0.3 s, then freezes 0.5–0.9 s more. A seek counts as moved after 250 ms of
+    movement (`SEEK_MOVED_MS`), so it learns too small a lead (about 0.5–0.75 s against a real cost
+    near 1.5 s). The phone then sits 0.3–0.9 s behind, and at times seeks every 3–4 s. Idea: count a
+    seek as moved only once the video has kept normal pace for about 1 s, so the lead covers both
+    stalls. Check it on that iPhone with a throwaway log of each seek and its drift.
 - A seek counts as buffering only while the spot it lands on isn't loaded yet. iPhone Safari takes
   seconds to finish a seek into loaded video (it decodes from the keyframe before, often 10 s back) and
   plays on meanwhile; calling that buffering made the room wait for it.

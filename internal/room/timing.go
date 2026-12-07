@@ -7,6 +7,10 @@ const (
 	// CaughtUpMs: a skipped client ready within this of the room has caught up. It matches the client's
 	// seek line (DRIFT_SEEK_MS in web/src/lib/sync/timing.ts): closer than that, drift is only nudged.
 	CaughtUpMs = 1000
+	// SeekLeadMaxMs: a client's seek aims up to this far past the room, by what its seeks cost it
+	// (SEEK_LEAD_MAX_MS in web/src/lib/sync/timing.ts). Until the video moves again, it reports that
+	// spot, so a skipped client this much further ahead has caught up too.
+	SeekLeadMaxMs = 3000
 	// SaveEveryMs: how often the position is saved while the room plays.
 	SaveEveryMs = 5000
 

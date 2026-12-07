@@ -38,25 +38,34 @@ export type Step = Correction & { play: boolean };
 // follow says how the video at videoMs follows the room at server time now. A running room plays and
 // corrects drift. A paused or waiting one pauses, and seeks when it's off by DRIFT_IGNORE_MS or more:
 // a still picture has no rate to nudge. endMs is where the video file itself ends: never aim past it.
-// rate is the video's playbackRate now, leadMs how far ahead a seek of a running room aims.
+// rate is the video's playbackRate now, leadMs how far ahead a seek of a running room aims. A lead that
+// would pass endMs is dropped: the last seconds still play.
 export function follow(s: PlayState, now: number, videoMs: number, endMs = Infinity, rate = 1, leadMs = 0): Step {
 	const t = Math.min(target(s, now), endMs);
-	if (running(s)) {
-		const c = correct(videoMs, t, rate, leadMs);
-		return { play: true, ...c, ...(c.seekTo !== undefined && { seekTo: Math.min(c.seekTo, endMs) }) };
-	}
+	if (running(s)) return { play: true, ...correct(videoMs, t, rate, t + leadMs > endMs ? 0 : leadMs) };
 	return Math.abs(videoMs - t) < DRIFT_IGNORE_MS ? { play: false, rate: 1 } : { play: false, rate: 1, seekTo: t };
 }
 
-// Landing is a seek of a running room on its way: where it went (toMs, video time) and when (sinceMs).
-export type Landing = { toMs: number; sinceMs: number };
+// Landing is a seek of a running room on its way: when it went (sinceMs), the room it aimed at
+// (originMs, see origin), whether its spot was loaded already (learn: only then does it show what a
+// seek costs, not how long the network took), and where the video first stood once the seek was done
+// (fromMs, video time; the player fills it in).
+export type Landing = { sinceMs: number; originMs: number; learn: boolean; fromMs?: number };
 
-// landed says where a seek is at time now, with the video at videoMs: still on its way ('wait': correct
-// nothing yet, the drift isn't real), playing again ('moved': learn from the drift now), or never
-// moving ('lost'). A seek takes an iPhone about 1 s, and seeking again sooner loops: each one lands
-// 1 s behind.
-export function landed(l: Landing, now: number, videoMs: number): 'wait' | 'moved' | 'lost' {
-	if (videoMs >= l.toMs + SEEK_MOVED_MS) return 'moved';
+// origin is where a running room was at server time 0. It changes only when the room jumps: a seek,
+// or the server's state replacing ours.
+export function origin(s: PlayState): number {
+	return s.positionMs - s.atMs;
+}
+
+// landed says where a seek is at time now, with the room at s and the video at videoMs: still on its
+// way ('wait': correct nothing yet, the drift isn't real), playing again ('moved': learn from the drift
+// now), or gone ('lost': the room jumped by more than DRIFT_SEEK_MS since, or the video never moved).
+// Movement counts from fromMs, not from where the seek aimed: a browser may land a little early. A seek
+// takes an iPhone about 1 s, and seeking again sooner loops: each one lands 1 s behind.
+export function landed(l: Landing, s: PlayState, now: number, videoMs: number): 'wait' | 'moved' | 'lost' {
+	if (Math.abs(origin(s) - l.originMs) > DRIFT_SEEK_MS) return 'lost';
+	if (l.fromMs !== undefined && videoMs >= l.fromMs + SEEK_MOVED_MS) return 'moved';
 	return now - l.sinceMs > SEEK_GIVE_UP_MS ? 'lost' : 'wait';
 }
 

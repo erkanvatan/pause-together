@@ -60,23 +60,30 @@ describe('follow', () => {
 		expect(follow(playing, 5000, 30_000, 50_000)).toEqual({ play: true, rate: 1, seekTo: 50_000 });
 	});
 
-	it('a lead moves a running room\'s seek, never past the file\'s end, and never a paused one', () => {
+	it('a lead moves a running room\'s seek, is dropped near the file\'s end, and never moves a paused one', () => {
 		expect(follow(playing, 5000, 62_000, Infinity, 1, 1000)).toEqual({ play: true, rate: 1, seekTo: 65_000 });
-		expect(follow(playing, 5000, 62_000, 64_500, 1, 1000)).toEqual({ play: true, rate: 1, seekTo: 64_500 });
+		expect(follow(playing, 5000, 62_000, 64_500, 1, 1000)).toEqual({ play: true, rate: 1, seekTo: 64_000 });
 		expect(follow(paused, 5000, 62_000, Infinity, 1, 1000)).toEqual({ play: false, rate: 1, seekTo: 60_000 });
 	});
 });
 
 describe('landed', () => {
-	const l = { toMs: 60_000, sinceMs: 1000 };
+	// The room at server time 0 was at 59 s; the video stood at 60 s once the seek was done.
+	const room: PlayState = { playing: true, positionMs: 60_000, atMs: 1000, durationMs: 120_000, waiting: [] };
+	const l = { sinceMs: 1000, originMs: 59_000, learn: true, fromMs: 60_000 };
 	it.each([
-		['just seeked, not moved → wait', 1500, 60_000, 'wait'],
-		['crept 100 ms → still wait', 2000, 60_100, 'wait'],
-		['moved 250 ms → moved', 2000, 60_250, 'moved'],
-		['5 s, still not moved → wait', 6000, 60_000, 'wait'],
-		['over 5 s, not moved → lost', 6001, 60_000, 'lost']
-	])('%s', (_, now, videoMs, want) => {
-		expect(landed(l, now, videoMs)).toBe(want);
+		['just seeked, not moved → wait', l, room, 1500, 60_000, 'wait'],
+		['crept 100 ms → still wait', l, room, 2000, 60_100, 'wait'],
+		['moved 250 ms → moved', l, room, 2000, 60_250, 'moved'],
+		['landed 2 s early, then moved 250 ms → moved', { ...l, fromMs: 58_000 }, room, 2000, 58_250, 'moved'],
+		['still seeking: no spot yet → wait', { ...l, fromMs: undefined }, room, 2000, 61_000, 'wait'],
+		['5 s, still not moved → wait', l, room, 6000, 60_000, 'wait'],
+		['over 5 s, not moved → lost', l, room, 6001, 60_000, 'lost'],
+		['the room re-anchored, 500 ms off → wait', l, { ...room, positionMs: 60_500, atMs: 1000 }, 2000, 60_000, 'wait'],
+		['someone seeked the room → lost', l, { ...room, positionMs: 600_000, atMs: 1500 }, 2000, 60_000, 'lost'],
+		['someone seeked back, the video moved → lost, not moved', l, { ...room, positionMs: 10_000, atMs: 1500 }, 2000, 60_300, 'lost']
+	])('%s', (_, l, s, now, videoMs, want) => {
+		expect(landed(l, s, now, videoMs)).toBe(want);
 	});
 });
 
